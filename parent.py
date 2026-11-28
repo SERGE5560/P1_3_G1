@@ -13,7 +13,7 @@ radio.config(group=1)
 #============================================
 #            Variables Menu
 #============================================
-options = ["1=OFf", "2=T", "3=H"]  # T = Température, H = Cœur, OFF = Éteint
+options = ["1=OFf", "2=T", "3=H" ,"4=L"]  # T = Température, H = Cœur, OFF = Éteint
 index = 0
 allume = False
 en_app = False
@@ -98,13 +98,34 @@ def lancer_option():
         en_app = True
         display.clear()
         display.show(Image.HEART)
-
+    elif choix == "4=L":
+        en_app = True
+        display.clear()
+        display.show(str(doses_lait))
 
 def retour_menu():
     global en_app
     en_app = False
     afficher_menu()
 
+#====================================================
+#                Gestion du lait
+#====================================================
+def gerer_lait(doses_lait):
+    if button_a.is_pressed() and button_b.is_pressed():
+        if doses_lait > 0:
+            doses_lait -= 1
+        display.show(str(doses_lait))
+        button_a.was_pressed()  
+        button_b.was_pressed()
+        sleep(500)
+    elif button_a.was_pressed():
+        doses_lait += 1
+        display.show(str(doses_lait))
+    elif button_b.was_pressed():
+        doses_lait = 0
+        display.show(str(doses_lait))
+    return doses_lait
 
 #==================================================
 #            Code pour la Cripto
@@ -378,7 +399,6 @@ def gerer_lait(doses_lait):
         doses_lait = True
         display.show(str(doses_lait))
     return doses_lait
-doses_lait = 0
 """
 while True:
     doses_lait = gerer_lait(doses_lait)
