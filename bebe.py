@@ -80,7 +80,7 @@ def allumer():
     display.on()
     allumer_progressif()
     sleep(1000)
-    display.show(Image.HAPPY)
+    display.show(Image.ASLEEP)
     sleep(2000)
     afficher_menu()
 
@@ -146,8 +146,9 @@ def retour_menu():
     en_app = False
     afficher_menu()
 
-
-##		LES OPTIONS
+#============================================
+#            surveiller_bebe
+#============================================
 
 def surveiller_bebe(compteur, ancien_etat):
     x = accelerometer.get_x()
@@ -163,28 +164,31 @@ def surveiller_bebe(compteur, ancien_etat):
     if compteur > 35:
         compteur = 35
     if accelerometer.was_gesture("freefall"):
-        compteur =35
+        compteur = 35
         etat = "TRES_AGITE"
     elif compteur >= 25:
-        etat ="TRES_AGITE"
+        etat = "TRES_AGITE"
     elif compteur >= 10:
         etat ="AGITE"
     else:
         etat ="ENDORMI"
     if etat != ancien_etat:
-        radio.send(formatting("0x03", etat))
-        if etat =="ENDORMI":
+        if etat == "ENDORMI":
             music.stop()
             display.clear()
-        elif etat =="AGITE":
+        elif etat == "AGITE":
             display.show(Image.HEART)
             music.play(["C4:4", "E4:4", "G4:4", "E4:4"], wait=False)
-        elif etat =="TRES_AGITE":
+        elif etat == "TRES_AGITE":
             display.show(Image.HAPPY)
             music.play(music.ODE, wait=False)
-    return compteur, etat
 
-##		DEDIEE CONNEXION
+        if connexion_established:
+            send_packet(connexion_key, "0x03", etat)
+            ancien_etat = etat
+
+    return compteur, ancien_etat
+
 
 #==================================================
 #            Code pour la Cripto
@@ -440,45 +444,38 @@ def establish_connexion(key):
     
 
 def main():
-    
-    challenge_response = establish_connexion(key)
-    
-    
-    
-    
-    
-    pass
+    global allume, en_app, compteur, ancien_etat, connexion_established, connexion_key
+
+    while True:
+        # 1. Etablir la connexion securisee avec le parent (0x01)
+        if not connexion_established:
+            challenge_response = establish_connexion(key)
+            if challenge_response != "":
+                connexion_key = key + challenge_response
+                connexion_established = True
+                if allume:
+                    display.show(Image.YES)
+                    sleep(500)
+                    afficher_menu()
+        # 2. Mini OS (Menu du groupe)
+        if not allume:
+            if button_a.was_pressed():
+                allumer()
+
+        elif en_app:
+            if accelerometer.was_gesture("shake") or (button_a.is_pressed() and button_b.is_pressed()):
+                retour_menu()
+                sleep(200)
+
+        else:
+            if button_a.was_pressed():
+                option_suivante()
+            elif button_b.was_pressed():
+                lancer_option()
+        # 3. Surveillance des mouvements du bebe
+        compteur, ancien_etat = surveiller_bebe(compteur, ancien_etat)
+
+        sleep(50)
 
 
-
-##		EXECUTION FINALE
-while True:
-    
-# Démarre éteint (en attente d'un appui sur A)
-    if not allume:
-        if button_a.was_pressed():
-            allumer()
-
-    elif en_app:
-        if accelerometer.was_gesture("shake") or (button_a.is_pressed() and button_b.is_pressed()):
-            retour_menu()
-            sleep(200)
-
-    else:
-        if button_a.was_pressed():
-            option_suivante()
-        elif button_b.was_pressed():
-            lancer_option()
-
-    sleep(50)
-    
-
-    compteur, ancien_etat = surveiller_bebe(compteur, ancien_etat)
-    if button_a.was_pressed():
-        type_msg = "0x03" 
-        contenu="1234:TEST"
-        msg_tlv = formatting(type_msg, contenu) 
-        radio.send(msg_tlv)
-        display.show(Image.YES)
-        sleep(500)
-        display.clear()
+main()
