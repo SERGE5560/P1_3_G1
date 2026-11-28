@@ -13,7 +13,9 @@ radio.config(group=1)
 #============================================
 #            Variables Menu
 #============================================
-options = ["1=OFf", "2=T", "3=H" ,"4=L"]  # T = Température, H = Cœur, OFF = Éteint
+
+
+options = ["1=OFf", "2=T", "3=H" ,"4=L"]  # T = Température, H = Cœur, OFF = Éteint 
 index = 0
 allume = False
 en_app = False
@@ -30,6 +32,8 @@ connexion_key = None
 nonce_emis = set()
 nonce_list = set()
 baby_state = 0
+doses_lait = 0
+app_courante = ""
 set_volume(100)
 
 
@@ -85,8 +89,9 @@ def option_suivante():
 
 
 def lancer_option():
-    global en_app
+    global en_app ,app_courante
     choix = options[index]
+    app_courante = choix
 
     if choix == "1=OFf":
         eteindre()
@@ -357,61 +362,61 @@ def respond_to_connexion_request(key):
 
 
 def main():
-    
-    
-    
-    
-    pass
+    global allume, en_app, app_courante, doses_lait, connexion_established, connexion_key, baby_state
 
-# Démarre éteint (en attente d'un appui sur A) 
-while True:
-    if not allume:
-        if button_a.was_pressed():
-            allumer()
+    # Démarre éteint (en attente d'un appui sur A)
+    while True:
+        # 1. Connexion initiale ou réception des états du bébé
+        if not connexion_established:
+            challenge_response = respond_to_connexion_request(key)
+            if challenge_response != "":
+                connexion_key = key + challenge_response
+                connexion_established = True
+                if allume:
+                    display.show(Image.YES)
+                    sleep(500)
+                    afficher_menu()
+        else:
+            packet = radio.receive()
+            if packet is not None:
+                typ, length, message = receive_packet(packet, connexion_key)
+                if typ == "0x03":
+                    baby_state = message
+                    if message in ("AGITE", "1"):
+                        allume = True
+                        display.on()
+                        display.show(Image.SURPRISED)
+                        music.play(music.BA_DING, wait=False)
+                    elif message in ("TRES_AGITE", "2"):
+                        allume = True
+                        display.on()
+                        display.show(Image.SAD)
+                        music.play(music.RINGTONE, wait=False)
+                    elif message in ("ENDORMI", "0"):
+                        music.stop()
+        # 2. Mini OS 
+        if not allume:
+            if button_a.was_pressed():
+                allumer()
 
-    elif en_app:
-        if accelerometer.was_gesture("shake") or (button_a.is_pressed() and button_b.is_pressed()):
-            retour_menu()
-            sleep(200)
+        elif en_app:
+            if app_courante == "4=L":
+                doses_lait = gerer_lait(doses_lait)
+                if accelerometer.was_gesture("shake"):
+                    retour_menu()
+                    sleep(200)
+            else:
+                if accelerometer.was_gesture("shake") or (button_a.is_pressed() and button_b.is_pressed()):
+                    retour_menu()
+                    sleep(200)
 
-    else:
-        if button_a.was_pressed():
-            option_suivante()
-        elif button_b.was_pressed():
-            lancer_option()
+        else:
+            if button_a.was_pressed():
+                option_suivante()
+            elif button_b.was_pressed():
+                lancer_option()
 
-    sleep(50)
+        sleep(50)
 
-# Fin mini os
 
-def gerer_lait(doses_lait):
-    if button_a.is_pressed() and button_b.is_pressed():
-        if doses_lait > 0:
-            doses_lait -= 1
-        display.show(str(doses_lait))
-        button_a.was_pressed()  
-        button_b.was_pressed()
-        sleep(500)
-    elif button_a.was_pressed():
-        doses_lait += 1
-        display.show(str(doses_lait))
-    elif button_b.was_pressed():
-        doses_lait = True
-        display.show(str(doses_lait))
-    return doses_lait
-"""
-while True:
-    doses_lait = gerer_lait(doses_lait)
-    message_recu =radio.receive()
-    if message_recu:
-        parties =message_recu.split("|")
-        if len(parties) == 3:
-            type_msg=parties[0]
-            longueur=parties[1]
-            contenu=parties[2]
-            
-            display.scroll("T:" + type_msg)
-            display.scroll("L:" + longueur)
-            display.scroll("C:" + contenu)
-            
-"""
+main()
