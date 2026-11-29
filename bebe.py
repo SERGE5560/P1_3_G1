@@ -185,7 +185,7 @@ def surveiller_bebe(compteur, ancien_etat):
 
         if connexion_established:
             send_packet(connexion_key, "0x03", etat)
-            ancien_etat = etat
+        ancien_etat = etat
 
     return compteur, ancien_etat
 
@@ -303,7 +303,7 @@ def fmt_write(lst) :
     """
     msg = ""
     for i in range(len(lst) - 1) :
-        msg += str(i) + "|"  
+        msg += str(lst[i]) + "|"  
     msg += str(lst[len(lst) - 1])
 
     compteur = 0
