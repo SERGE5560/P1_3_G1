@@ -15,10 +15,16 @@ radio.config(group=1)
 #============================================
 
 
-options = ["1=OFf", "2=T", "3=H" ,"4=L"]  # T = Température, H = Cœur, OFF = Éteint 
-index = 0
-allume = False
-en_app = False
+options = ["1=OFf", "2=T", "3=H" ,"4=L"]  # Menu principal : OFF, Température, Cœur, Lait
+sous_option4 = ["1=CL", "2=ML", "3=RL"]           # Sous-menu du lait : Consulter / Modifier
+index = 0                # Position dans le menu principal (options)
+sous_index = 0           # Position dans le sous-menu du lait (sous_option4)
+allume = False           # True = écran allumé ; False = éteint (attend un appui sur A)
+en_app = False           # True = on est dans une application du menu principal
+en_sousapp = False       # True = on est dans une sous-application du lait
+app_courante = ""        # Option du menu principal en cours ("2=T", "4=L", ...)
+sous_app_courante = ""   # Option du sous-menu en cours ("1=CL" ou "2=ML")
+
 
 
 #===================================================
@@ -32,104 +38,177 @@ connexion_key = None
 nonce_emis = set()
 nonce_list = set()
 baby_state = 0
-doses_lait = 0
-app_courante = ""
-set_volume(100)
-
+doses_lait = 0           # Nombre de doses de lait
+l_crt = 0
 
 #====================================================
 #                Fonctions Menu
 #====================================================
 
 def allumer_progressif():
+    """
+    pre: _
+    post: simule un allumage progressif des LEDs (luminosité de 0 à 9)
+    """
     for lum in range(0, 10):
-        ligne = str(lum) * 5
-        display.show(Image(":".join([ligne] * 5)))
+        ligne = str(lum) * 5                          # une ligne de 5 LEDs à la luminosité 'lum'
+        display.show(Image(":".join([ligne] * 5)))    # 5 lignes identiques = toute la matrice
         sleep(80)
 
 
 def eteindre_progressif():
+    """
+    pre: _
+    post: simule une extinction progressive des LEDs (luminosité de 9 à 0)
+    """
     for lum in range(9, -1, -1):
         ligne = str(lum) * 5
         display.show(Image(":".join([ligne] * 5)))
         sleep(80)
     display.clear()
-    
+
 
 def allumer():
-    global allume, index, en_app
+    """
+    pre: _
+    post: allume le micro:bit, remet les drapeaux à zéro et affiche le menu principal
+    """
+    global allume, index, en_app, en_sousapp
     allume = True
     en_app = False
+    en_sousapp = False
     index = 0
     display.on()
     allumer_progressif()
     sleep(1000)
     display.show(Image.HAPPY)
     sleep(2000)
-    afficher_menu()
+    afficher_menu(options)
+
 
 def eteindre():
-    global allume, en_app
+    """
+    pre: _
+    post: éteint le micro:bit (extinction progressive si il était allumé)
+          et remet les drapeaux à zéro
+    """
+    global allume, en_app, en_sousapp
     if allume:
         eteindre_progressif()
     allume = False
     en_app = False
+    en_sousapp = False
     display.off()
 
 
-def afficher_menu():
-    display.clear()
-    display.show(options[index])
-
-
-def option_suivante():
-    global index
-    index = (index + 1) % len(options)
-    afficher_menu()
-
-
-def lancer_option():
-    global en_app ,app_courante
-    choix = options[index]
-    app_courante = choix
-
-    if choix == "1=OFf":
-        eteindre()
-    elif choix == "2=T":
-        en_app = True
+def afficher_menu(menu):
+    """
+    pre: menu est la liste 'options' (menu principal) ou 'sous_option4' (sous-menu du lait)
+    post: affiche l'option courante du menu donné
+          (menu principal : texte fixe ; sous-menu : texte défilant)
+    """
+    if menu == options :
         display.clear()
-        display.scroll(str(temperature()) + "C", wait=False, delay=120)
-    elif choix == "3=H":
-        en_app = True
+        display.show(menu[index])
+    elif menu == sous_option4 :
         display.clear()
-        display.show(Image.HEART)
-    elif choix == "4=L":
-        en_app = True
-        display.clear()
-        display.show(str(doses_lait))
+        display.scroll(menu[sous_index])
 
-def retour_menu():
-    global en_app
-    en_app = False
-    afficher_menu()
+
+def option_suivante(menu):
+    """
+    pre: menu est 'options' ou 'sous_option4'
+    post: passe à l'option suivante du menu (retour au début après la dernière)
+          et l'affiche
+    """
+    global index, sous_index
+    if menu == options :
+        index = (index + 1) % len(menu)
+        afficher_menu(menu)
+    elif menu == sous_option4 :
+        sous_index = (sous_index + 1) % len(menu)
+        afficher_menu(menu)
+
+
+def lancer_option(menu):
+    """
+    pre: menu est 'options' ou 'sous_option4'
+    post: lance l'option courante du menu donné
+          - menu principal : "1=OFf" éteint, "2=T" affiche la température,
+            "3=H" affiche un cœur, "4=L" ouvre le sous-menu du lait
+          - sous-menu : "1=CL" affiche les doses, "2=ML" permet de les modifier
+            (la modification se fait dans main() avec gerer_lait)
+    """
+    global en_app, app_courante, en_sousapp, sous_app_courante, doses_lait
+    if menu == options :
+        choix = options[index]
+        app_courante = choix                 # mémorise l'application lancée
+        if choix == "1=OFf":
+            eteindre()
+        elif choix == "2=T":
+            en_app = True
+            display.clear()
+            display.scroll(str(temperature()) + "C", wait=False, delay=120)
+        elif choix == "3=H":
+            en_app = True
+            display.clear()
+            display.show(Image.HEART)
+        elif choix == "4=L":
+            en_app = True                    # on entre dans l'appli lait...
+            display.clear()
+            afficher_menu(sous_option4)      # ...et on affiche son sous-menu
+    elif menu == sous_option4 :
+        sous_choix = sous_option4[sous_index]
+        sous_app_courante = sous_choix       # variable séparée pour ne pas écraser app_courante
+        en_sousapp = True
+        display.clear()
+        if sous_choix == "1=CL" :
+            display.scroll(str(doses_lait) + "mL")
+        elif sous_choix == "2=ML" :
+            display.show(str(doses_lait))
+        elif sous_choix == "3=RL" :
+            doses_lait = 0
+            display.scroll("clean")
+            retour_menu(sous_option4)
+
+
+def retour_menu(menu):
+    """
+    pre: menu est 'options' ou 'sous_option4'
+    post: revient au niveau indiqué
+          - options      : quitte l'application, retour au menu principal
+          - sous_option4 : quitte la sous-application, retour au sous-menu du lait
+    """
+    global en_app, en_sousapp
+    if menu == options :
+        en_app = False
+        afficher_menu(options)
+    elif menu == sous_option4 :
+        en_sousapp = False
+        afficher_menu(sous_option4)
 
 #====================================================
 #                Gestion du lait
 #====================================================
 def gerer_lait(doses_lait):
+    global l_crt
     if button_a.is_pressed() and button_b.is_pressed():
-        if doses_lait > 0:
-            doses_lait -= 1
-        display.show(str(doses_lait))
-        button_a.was_pressed()  
+        if l_crt > 0:
+            l_crt -= 1
+        display.show(str(l_crt))
+        button_a.was_pressed()
         button_b.was_pressed()
         sleep(500)
     elif button_a.was_pressed():
-        doses_lait += 1
-        display.show(str(doses_lait))
+        l_crt += 1
+        display.show(str(l_crt))
     elif button_b.was_pressed():
-        doses_lait = 0
-        display.show(str(doses_lait))
+        l_crt = 0
+        display.show(str(l_crt))
+    elif pin_logo.is_touched() :
+        retour_menu(sous_option4)
+        doses_lait += l_crt
+        l_crt = 0
     return doses_lait
 
 #==================================================
@@ -362,7 +441,7 @@ def respond_to_connexion_request(key):
 
 
 def main():
-    global allume, en_app, app_courante, doses_lait, connexion_established, connexion_key, baby_state
+    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state
 
     # Démarre éteint (en attente d'un appui sur A)
     while True:
@@ -375,7 +454,7 @@ def main():
                 if allume:
                     display.show(Image.YES)
                     sleep(500)
-                    afficher_menu()
+                    afficher_menu(options)
         else:
             packet = radio.receive()
             if packet is not None:
@@ -394,6 +473,7 @@ def main():
                         music.play(music.RINGTONE, wait=False)
                     elif message in ("ENDORMI", "0"):
                         music.stop()
+
         # 2. Mini OS 
         if not allume:
             if button_a.was_pressed():
@@ -401,22 +481,29 @@ def main():
 
         elif en_app:
             if app_courante == "4=L":
-                doses_lait = gerer_lait(doses_lait)
-                if accelerometer.was_gesture("shake"):
-                    retour_menu()
-                    sleep(200)
+                if en_sousapp:
+                    if sous_app_courante == "2=ML":
+                        doses_lait = gerer_lait(doses_lait)
+                    if accelerometer.was_gesture("shake"):
+                        retour_menu(sous_option4)
+                        sleep(200)
+                else:
+                    if button_a.was_pressed():
+                        option_suivante(sous_option4)
+                    elif button_b.was_pressed():
+                        lancer_option(sous_option4)
+                    elif accelerometer.was_gesture("shake"):
+                        retour_menu(options)
+                        sleep(200)
             else:
-                if accelerometer.was_gesture("shake") or (button_a.is_pressed() and button_b.is_pressed()):
-                    retour_menu()
+                if accelerometer.was_gesture("shake"):
+                    retour_menu(options)
                     sleep(200)
-
         else:
             if button_a.was_pressed():
-                option_suivante()
+                option_suivante(options)
             elif button_b.was_pressed():
-                lancer_option()
+                lancer_option(options)
 
         sleep(50)
-
-
 main()
