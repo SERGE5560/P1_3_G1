@@ -2,8 +2,6 @@ from microbit import *
 import radio
 import random
 import music
-radio.on()
-radio.config(group=1)
 
 
 
@@ -28,6 +26,7 @@ connexion_key = None
 nonce_emis = set()
 nonce_list = set()
 baby_state = 0
+doses_lait = 0
 set_volume(100)
 
 
@@ -37,7 +36,7 @@ set_volume(100)
 #            Variables Menu
 #============================================
 
-options = ["1=OFf", "2=T", "3=H"]
+options = ["1=OFf", "2=T", "3=H" , "4=L"]
 index = 0
 allume = False
 en_app = False
@@ -135,6 +134,11 @@ def lancer_option():
         en_app = True
         display.clear()
         display.show(Image.HEART)
+    elif choix == "4=L":
+        # Affiche la quantité de lait synchronisée avec le micro:bit parent
+        en_app = True
+        display.clear()
+        display.scroll(str(doses_lait) + "mL", wait=False, delay=120)
 
 
 def retour_menu():
@@ -175,6 +179,10 @@ def surveiller_bebe(compteur, ancien_etat):
     if etat != ancien_etat:
         if etat == "ENDORMI":
             music.stop()
+            # Réaffiche le menu si l'écran est allumé au lieu de laisser l'écran vide
+            if allume:
+                afficher_menu()
+            else:
             display.clear()
         elif etat == "AGITE":
             display.show(Image.HEART)
@@ -444,7 +452,7 @@ def establish_connexion(key):
     
 
 def main():
-    global allume, en_app, compteur, ancien_etat, connexion_established, connexion_key
+    global allume, en_app, compteur, ancien_etat, connexion_established, connexion_key ,doses_lait
 
     while True:
         # 1. Etablir la connexion securisee avec le parent (0x01)
@@ -457,6 +465,13 @@ def main():
                     display.show(Image.YES)
                     sleep(500)
                     afficher_menu()
+        # Une fois connecté, écoute les mises à jour de la quantité de lait (paquet 0x04)
+        else:
+            packet = radio.receive()
+            if packet is not None:
+                typ, length, message = receive_packet(packet, connexion_key)
+                if typ == "0x04" and message is not None:
+                    doses_lait = int(message)
         # 2. Mini OS (Menu du groupe)
         if not allume:
             if button_a.was_pressed():
