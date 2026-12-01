@@ -168,6 +168,10 @@ def lancer_option(menu):
             display.show(str(doses_lait))
         elif sous_choix == "3=RL" :
             doses_lait = 0
+            # Synchronisation radio (0x04) : envoie la remise à zéro au micro:bit bébé
+            # pour que la quantité de lait soit consultable sur les deux cartes 
+            if connexion_established:
+                send_packet(connexion_key,"0x04" , doses_lait)
             display.scroll("clean")
             retour_menu(sous_option4)
 
@@ -209,11 +213,16 @@ def gerer_lait(doses_lait):
         retour_menu(sous_option4)
         doses_lait += l_crt
         l_crt = 0
+        # Envoie la nouvelle quantité totale de lait au micro:bit bébé (paquet chiffré 0x04)
+        if connexion_established:
+            send_packet(connexion_key, "0x04" ,doses_lait)
     return doses_lait
 
 #==================================================
 #            Code pour la Cripto
 #==================================================
+
+
 
 def hashing(string):
 	"""
@@ -473,6 +482,8 @@ def main():
                         music.play(music.RINGTONE, wait=False)
                     elif message in ("ENDORMI", "0"):
                         music.stop()
+                        # pour indiquer visuellement aux parents que le bébé s'est calmé
+                        display.show(Image.ASLEEP)
 
         # 2. Mini OS 
         if not allume:
