@@ -207,11 +207,11 @@ def temperature():
     while True :
         sleep(5000)
         if temp < 17 or temp > 21:
-            send_package(current_key, "T", str(temp) )
+            send_packet(connexion_key, "T", str(temp) )
             sleep(1000)
-            send_package(current_key, "0x02", "temp pas normal")
+            send_packet(connexion_key, "0x02", "temp pas normal")
         else:
-            send_package(current_key, "T", str(temp) )
+            send_packet(connexion_key, "T", str(temp) )
         
         return temp
 
@@ -331,9 +331,6 @@ def fmt_write(lst) :
     for i in range(len(lst) - 1) :
         msg += str(lst[i]) + "|"  
     msg += str(lst[len(lst) - 1])
-
-    compteur = 0
-    ancien_etat = ""
     
     return msg
 
