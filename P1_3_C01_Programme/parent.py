@@ -15,16 +15,20 @@ radio.config(group=1)
 #============================================
 
 
-options = ["1=OFf", "2=T", "3=H" ,"4=L"]  # Menu principal : OFF, Température, Cœur, Lait
-sous_option4 = ["1=CL", "2=ML", "3=RL"]           # Sous-menu du lait : Consulter / Modifier
+options = ["1=OFf", "2=T", "3=H" ,"4=L"]            # Menu principal : OFF, Température, Cœur, Lait
+sous_option4 = ["1=CL", "2=ML", "3=RL"]             # Sous-menu du lait : Consulter / Modifier
+sous_option4_2 = ["1= 1mL", "2=10mL", "3=25mL"]     # Sous-menu modifier lait : Modifier suivant une quantité
 index = 0                # Position dans le menu principal (options)
 sous_index = 0           # Position dans le sous-menu du lait (sous_option4)
+sous_index_4 = 0         # Position dans le sous-menu du lait (sous_option4)
 allume = False           # True = écran allumé ; False = éteint (attend un appui sur A)
 en_app = False           # True = on est dans une application du menu principal
 en_sousapp = False       # True = on est dans une sous-application du lait
+en_sousapp_4 = False     # True = on est dans une sous-application de modifier lait
 app_courante = ""        # Option du menu principal en cours ("2=T", "4=L", ...)
 sous_app_courante = ""   # Option du sous-menu en cours ("1=CL" ou "2=ML")
-
+sous_app_courante4 = ""  # Option du sous-menu de la sous-option "2=ML" en cours ("1=1mL", "2=10mL, "3=25mL")
+inc = 0
 
 
 #===================================================
@@ -73,10 +77,11 @@ def allumer():
     pre: _
     post: allume le micro:bit, remet les drapeaux à zéro et affiche le menu principal
     """
-    global allume, index, en_app, en_sousapp
+    global allume, index, en_app, en_sousapp, en_sousapp_4
     allume = True
     en_app = False
     en_sousapp = False
+    en_sousapp_4 = False
     index = 0
     display.on()
     allumer_progressif()
@@ -92,18 +97,19 @@ def eteindre():
     post: éteint le micro:bit (extinction progressive si il était allumé)
           et remet les drapeaux à zéro
     """
-    global allume, en_app, en_sousapp
+    global allume, en_app, en_sousapp, en_sousapp_4
     if allume:
         eteindre_progressif()
     allume = False
     en_app = False
     en_sousapp = False
+    en_sousapp_4 = False
     display.off()
 
 
 def afficher_menu(menu):
     """
-    pre: menu est la liste 'options' (menu principal) ou 'sous_option4' (sous-menu du lait)
+    pre: menu est la liste 'options' (menu principal) ou 'sous_option4' (sous-menu du lait) ou 'sous_option4_2' (sous-menu modifier lait)
     post: affiche l'option courante du menu donné
           (menu principal : texte fixe ; sous-menu : texte défilant)
     """
@@ -113,33 +119,38 @@ def afficher_menu(menu):
     elif menu == sous_option4 :
         display.clear()
         display.scroll(menu[sous_index])
+    elif menu == sous_option4_2 :
+            display.clear()
+            display.scroll(menu[sous_index_4])
 
 
 def option_suivante(menu):
     """
-    pre: menu est 'options' ou 'sous_option4'
+    pre: menu est 'options' ou 'sous_option4' ou 'sous_option4_2'
     post: passe à l'option suivante du menu (retour au début après la dernière)
           et l'affiche
     """
-    global index, sous_index
+    global index, sous_index, sous_index_4
     if menu == options :
         index = (index + 1) % len(menu)
         afficher_menu(menu)
     elif menu == sous_option4 :
         sous_index = (sous_index + 1) % len(menu)
         afficher_menu(menu)
+    elif menu == sous_option4_2 :
+            sous_index_4 = (sous_index_4 + 1) % len(menu)
+            afficher_menu(menu)
 
 
 def lancer_option(menu):
     """
-    pre: menu est 'options' ou 'sous_option4'
+    pre: menu est 'options', 'sous_option4' ou 'sous_option4_2'
     post: lance l'option courante du menu donné
-          - menu principal : "1=OFf" éteint, "2=T" affiche la température,
-            "3=H" affiche un cœur, "4=L" ouvre le sous-menu du lait
-          - sous-menu : "1=CL" affiche les doses, "2=ML" permet de les modifier
-            (la modification se fait dans main() avec gerer_lait)
+          - options        : "1=OFf" éteint, "2=T" température, "3=H" cœur, "4=L" ouvre le sous-menu du lait
+          - sous_option4   : "1=CL" consulte, "2=ML" ouvre le choix de l'incrément, "3=RL" remet à zéro
+          - sous_option4_2 : fixe l'incrément (1, 10 ou 25 mL) et passe à la saisie de la quantité
     """
-    global en_app, app_courante, en_sousapp, sous_app_courante, doses_lait
+    global en_app, app_courante, en_sousapp, en_sousapp_4, sous_app_courante, sous_app_courante4, doses_lait, inc, l_crt
     if menu == options :
         choix = options[index]
         app_courante = choix                 # mémorise l'application lancée
@@ -165,46 +176,61 @@ def lancer_option(menu):
         if sous_choix == "1=CL" :
             display.scroll(str(doses_lait) + "mL")
         elif sous_choix == "2=ML" :
-            display.show(str(doses_lait))
+            afficher_menu(sous_option4_2)    # affiche le choix de l'incrément
         elif sous_choix == "3=RL" :
             doses_lait = 0
             # Synchronisation radio (0x04) : envoie la remise à zéro au micro:bit bébé
-            # pour que la quantité de lait soit consultable sur les deux cartes 
             if connexion_established:
-                send_packet(connexion_key,"0x04" , doses_lait)
+                send_packet(connexion_key, "0x04", doses_lait)
             display.scroll("clean")
             retour_menu(sous_option4)
+    elif menu == sous_option4_2 :
+        sous_choix4 = sous_option4_2[sous_index_4]
+        sous_app_courante4 = sous_choix4
+        if sous_choix4 == "1= 1mL" :
+            inc = 1
+        elif sous_choix4 == "2=10mL" :
+            inc = 10
+        elif sous_choix4 == "3=25mL" :
+            inc = 25
+        en_sousapp_4 = True                  # on passe à la saisie de la quantité
+        l_crt = 0
+        display.show(str(l_crt))
 
 
 def retour_menu(menu):
     """
-    pre: menu est 'options' ou 'sous_option4'
-    post: revient au niveau indiqué
-          - options      : quitte l'application, retour au menu principal
-          - sous_option4 : quitte la sous-application, retour au sous-menu du lait
+    pre: menu est 'options', 'sous_option4' ou 'sous_option4_2'
+    post: revient au niveau indiqué et remet à False les drapeaux des niveaux plus profonds
+          - options        : retour au menu principal
+          - sous_option4   : retour au sous-menu du lait
+          - sous_option4_2 : retour au choix de l'incrément
     """
-    global en_app, en_sousapp
+    global en_app, en_sousapp, en_sousapp_4
     if menu == options :
         en_app = False
+        en_sousapp = False
+        en_sousapp_4 = False
         afficher_menu(options)
     elif menu == sous_option4 :
         en_sousapp = False
+        en_sousapp_4 = False
         afficher_menu(sous_option4)
+    elif menu == sous_option4_2 :
+        en_sousapp_4 = False
+        afficher_menu(sous_option4_2)
 
 #====================================================
 #                Gestion du lait
 #====================================================
 def gerer_lait(doses_lait):
-    global l_crt
+    global l_crt, inc
     if button_a.is_pressed() and button_b.is_pressed():
-        if l_crt > 0:
-            l_crt -= 1
+        l_crt = max(0, l_crt - inc)          # évite un total négatif
         display.show(str(l_crt))
-        button_a.was_pressed()
-        button_b.was_pressed()
         sleep(500)
     elif button_a.was_pressed():
-        l_crt += 1
+        l_crt += inc
         display.show(str(l_crt))
     elif button_b.was_pressed():
         l_crt = 0
@@ -450,9 +476,14 @@ def respond_to_connexion_request(key):
 
 
 def main():
+    """
+    pre: _
+    post: boucle principale du parent :
+          1. établit la connexion sécurisée, puis reçoit l'état du bébé
+          2. gère le mini OS (menu, applications, sous-menus du lait)
+    """
     global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state
 
-    # Démarre éteint (en attente d'un appui sur A)
     while True:
         # 1. Connexion initiale ou réception des états du bébé
         if not connexion_established:
@@ -482,35 +513,53 @@ def main():
                         music.play(music.RINGTONE, wait=False)
                     elif message in ("ENDORMI", "0"):
                         music.stop()
-                        # pour indiquer visuellement aux parents que le bébé s'est calmé
                         display.show(Image.ASLEEP)
 
-        # 2. Mini OS 
+        # 2. Mini OS : on regarde à quel niveau de navigation on se trouve
         if not allume:
+            # Niveau 0 : éteint (A allume)
             if button_a.was_pressed():
                 allumer()
 
         elif en_app:
             if app_courante == "4=L":
-                if en_sousapp:
-                    if sous_app_courante == "2=ML":
-                        doses_lait = gerer_lait(doses_lait)
+                if en_sousapp_4:
+                    # Niveau 4 : saisie de la quantité (A=+inc, B=0, A+B=-inc, logo=valider)
+                    doses_lait = gerer_lait(doses_lait)
                     if accelerometer.was_gesture("shake"):
-                        retour_menu(sous_option4)
+                        retour_menu(sous_option4_2)        # retour au choix de l'incrément
                         sleep(200)
+                elif en_sousapp:
+                    if sous_app_courante == "2=ML":
+                        # Niveau 3 : choix de l'incrément (A = suivant, B = lancer)
+                        if button_a.was_pressed():
+                            option_suivante(sous_option4_2)
+                        elif button_b.was_pressed():
+                            lancer_option(sous_option4_2)
+                        elif accelerometer.was_gesture("shake"):
+                            retour_menu(sous_option4)      # retour au sous-menu du lait
+                            sleep(200)
+                    else:
+                        # Niveau 3 : consultation ("1=CL"), shake pour revenir
+                        if accelerometer.was_gesture("shake"):
+                            retour_menu(sous_option4)
+                            sleep(200)
                 else:
+                    # Niveau 2 : sous-menu du lait (A = suivant, B = lancer)
                     if button_a.was_pressed():
                         option_suivante(sous_option4)
                     elif button_b.was_pressed():
                         lancer_option(sous_option4)
                     elif accelerometer.was_gesture("shake"):
-                        retour_menu(options)
+                        retour_menu(options)               # retour au menu principal
                         sleep(200)
             else:
+                # Niveau 2 : autres applications (température, cœur)
                 if accelerometer.was_gesture("shake"):
                     retour_menu(options)
                     sleep(200)
         else:
+            # Niveau 1 : menu principal (A = suivant, B = lancer)
             if button_a.was_pressed():
                 option_suivante(options)
             elif button_b.was_pressed():
