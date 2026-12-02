@@ -197,6 +197,24 @@ def surveiller_bebe(compteur, ancien_etat):
 
     return compteur, ancien_etat
 
+#====================================================
+#               Fonctionalité additionelle
+#====================================================
+
+def temperature():
+    temp = temperature()
+    
+    while True :
+        sleep(5000)
+        if temp < 17 or temp > 21:
+            send_package(current_key, "T", str(temp) )
+            sleep(1000)
+            send_package(current_key, "0x02", "temp pas normal")
+        else:
+            send_package(current_key, "T", str(temp) )
+        
+        return temp
+
 
 #==================================================
 #            Code pour la Cripto

@@ -220,22 +220,7 @@ def retour_menu(menu):
         en_sousapp_4 = False
         afficher_menu(sous_option4_2)
         
-
-#====================================================
-#               Fonctionalité additionelle
-#====================================================
-
-def temperature():
-    temp = temperature()
     
-    while True :
-        sleep(5000)
-        if temp < 17 or temp > 21:
-            send_package(current_key, "T", str(temp) )
-            sleep(1000)
-            send_package(current_key, "0x02", "temp pas normal")
-        else:
-            send_package(current_key, "T", str(temp) )
 
 #====================================================
 #                Gestion du lait
