@@ -183,7 +183,7 @@ def surveiller_bebe(compteur, ancien_etat):
             if allume:
                 afficher_menu()
             else:
-            display.clear()
+                display.clear()
         elif etat == "AGITE":
             display.show(Image.HEART)
             music.play(["C4:4", "E4:4", "G4:4", "E4:4"], wait=False)
