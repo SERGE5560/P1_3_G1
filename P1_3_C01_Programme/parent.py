@@ -520,6 +520,7 @@ def main():
                     allume = True
                     display.on()
                     music.play(music.BA_DING, wait=False)
+                    bebe_temp = str(message)
                     display.scroll(str(message), wait=False, delay=100)
 
         # 2. Mini OS : on regarde à quel niveau de navigation on se trouve
@@ -562,6 +563,8 @@ def main():
                         sleep(200)
             else:
                 # Niveau 2 : autres applications (température, cœur)
+                if button_b.was_pressed() and app_courante = "2=T":
+                    display(bebe_temp)
                 if accelerometer.was_gesture("shake"):
                     retour_menu(options)
                     sleep(200)
