@@ -34,7 +34,6 @@ inc = 0
 #===================================================
 #            Variables Pour envoyer des messages
 #===================================================
-radio.on()
 connexion_established = False
 key = "KEYWORD"
 instance_key = None
@@ -516,6 +515,12 @@ def main():
                     elif message in ("ENDORMI", "0"):
                         music.stop()
                         display.show(Image.ASLEEP)
+                # Réception alerte température anormale du bébé
+                elif typ== "0x02" :
+                    allume = True
+                    display.on()
+                    music.play(music.BA_DING, wait=False)
+                    display.scroll(str(message), wait=False, delay=100)
 
         # 2. Mini OS : on regarde à quel niveau de navigation on se trouve
         if not allume:

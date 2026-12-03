@@ -29,7 +29,7 @@ baby_state = 0
 doses_lait = 0
 set_volume(100)
 
-
+dernier_envoi_temp = 0
 ##		MINI OS
 
 #============================================
@@ -201,21 +201,17 @@ def surveiller_bebe(compteur, ancien_etat):
 #               Fonctionalité additionelle
 #====================================================
 
-def temperature():
-    temp = temperature()
-    
-    while True :
-        sleep(5000)
+def surveiller_temperature():
+    global dernier_envoi_temp
+    maintenant = running_time()
+    # Envoie la température toutes les 10 secondes sans bloquer le micro:bit
+    if connexion_established and (maintenant - dernier_envoi_temp >= 10000):
+        temp = temperature()
+        dernier_envoi_temp = maintenant
         if temp < 17 or temp > 21:
-            send_packet(connexion_key, "T", str(temp) )
-            sleep(1000)
-            send_packet(connexion_key, "0x02", "temp pas normal")
+            send_packet(connexion_key, "0x02", "Temp anormale: " + str(temp) + "C")
         else:
-            send_packet(connexion_key, "T", str(temp) )
-        
-        return temp
-
-
+            send_packet(connexion_key, "T", str(temp))
 #==================================================
 #            Code pour la Cripto
 #==================================================
@@ -502,8 +498,9 @@ def main():
                 option_suivante()
             elif button_b.was_pressed():
                 lancer_option()
-        # 3. Surveillance des mouvements du bebe
+        # 3. Surveillance des mouvements du bebe et de la temperature du bebe
         compteur, ancien_etat = surveiller_bebe(compteur, ancien_etat)
+        surveiller_temperature()
 
         sleep(50)
 
