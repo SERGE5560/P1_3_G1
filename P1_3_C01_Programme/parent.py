@@ -47,6 +47,8 @@ baby_state = 0
 doses_lait = 0           # Nombre de doses de lait
 l_crt = 0
 bebe_temp = "?"          # Dernière température reçue du bébé (paquet 0x02)
+dernier_alerte_temp = -120000  # Permet une première alerte immédiate
+temp_alerte= 120000
 
 #====================================================
 #                Fonctions Menu
@@ -488,7 +490,7 @@ def main():
           1. établit la connexion sécurisée, puis reçoit l'état du bébé
           2. gère le mini OS (menu, applications, sous-menus du lait)
     """
-    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state, bebe_temp
+    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state, bebe_temp, dernier_alerte_temp, temp_alerte
 
     while True:
         # 1. Connexion initiale ou réception des états du bébé
@@ -527,9 +529,12 @@ def main():
                         bebe_temp = str(message)
                         
                         if int(bebe_temp) < 17 or int(bebe_temp) > 21:
-                            allume = True
-                            display.on()
-                            music.play(music.BA_DING, wait=False)
+                            maintenant = running_time()
+                            if maintenant - dernier_alerte_temp >= temp_alerte:
+                                dernier_alerte_temp = maintenant
+                                allume = True
+                                display.on()
+                                music.play(music.BA_DING, wait=False)
                             
                         # Si on est déjà dans l'appli température, rafraîchit l'affichage
                         if allume and en_app and app_courante == "2=T":
