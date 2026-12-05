@@ -32,6 +32,8 @@ app_courante = ""        # Option du menu principal en cours ("T", "L", ...)
 sous_app_courante = ""   # Option du sous-menu en cours ("CL" ou "ML")
 sous_app_courante4 = ""  # Option du sous-menu de la sous-option "ML" en cours ("1mL", "10mL, "25mL")
 inc = 0
+set_volume(200)          # Augmente le volume sonore du parent pour bien entendre les alertes
+alarme_active = False    # Drapeau indiquant si l'alarme critique (TRES_AGITE) sonne en boucle
 
 
 #===================================================
@@ -492,7 +494,7 @@ def main():
           1. établit la connexion sécurisée, puis reçoit l'état du bébé
           2. gère le mini OS (menu, applications, sous-menus du lait)
     """
-    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state, bebe_temp, dernier_alerte_temp, temp_alerte
+    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state, bebe_temp, dernier_alerte_temp, temp_alert ,alarme_active
 
     while True:
         # 1. Connexion initiale ou réception des états du bébé
@@ -518,10 +520,12 @@ def main():
                         music.play(music.BA_DING, wait=False)
                     elif message in ("TRES_AGITE", "2"):
                         allume = True
+                        alarme_active = True
                         display.on()
                         display.show(Image.SAD)
-                        music.play(music.RINGTONE, wait=False)
+                        music.play(music.RINGTONE, wait=False , loop = True)  # Joue l'alarme en boucle jusqu'à intervention du parent
                     elif message in ("ENDORMI", "0"):
+                        alarme_active =False
                         music.stop()
                         display.show(Image.ASLEEP)
                         
@@ -542,6 +546,11 @@ def main():
                         if allume and en_app and app_courante == "T":
                             display.scroll(bebe_temp + "C", wait=False, delay=120)
 
+        # Acquittement de l'alarme : coupe la sonnerie dès que le parent appuie sur A, B ou touche le logo
+        if alarme_active and (button_a.is_pressed() or button_b.is_pressed() or pin_logo.is_touched()):
+            music.stop()
+            alarme_active = False
+            
         # 2. Mini OS : on regarde à quel niveau de navigation on se trouve
         if not allume:
             # Niveau 0 : éteint (A allume)

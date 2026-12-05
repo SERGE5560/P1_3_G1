@@ -6,6 +6,7 @@ import music
 
 
 compteur = 0
+chute_ticks = 0  # Compte le nombre de cycles consécutifs (50 ms) en apesanteur pour valider une vraie chute
 ancien_etat = ""
 
 #=======================
@@ -160,27 +161,48 @@ def retour_menu():
 #============================================
 
 def surveiller_bebe(compteur, ancien_etat):
+    global chute_ticks
     x = accelerometer.get_x()
     y = accelerometer.get_y()
     z = accelerometer.get_z()
-    ampleur = abs(((x**2 + y**2 + z**2) ** 0.5) - 1000)
-    if ampleur > 700:
-        compteur += 3
-    elif ampleur > 250:
+    norme = (x**2 + y**2 + z**2) ** 0.5
+    ampleur = abs(norme - 1000)
+
+    # 1. Détection de chute réaliste (apesanteur >= 100ms ou geste matériel freefall)
+    if norme < 450:
+        chute_ticks += 1
+    else:
+        chute_ticks = 0
+
+    chute_detectee = accelerometer.was_gesture("freefall") or chute_ticks >= 2
+
+    # 2. Filtrage des mouvements (ignore les petits déplacements normaux)
+    if ampleur>1100:
+        compteur += 2
+    elif ampleur> 450:
         compteur += 1
     elif compteur > 0:
         compteur -= 1
-    if compteur > 35:
-        compteur = 35
-    if accelerometer.was_gesture("freefall"):
-        compteur = 35
+
+    if compteur > 60:
+        compteur = 60
+
+    if chute_detectee:
+        compteur = 60
         etat = "TRES_AGITE"
-    elif compteur >= 25:
+    elif compteur >= 45:
         etat = "TRES_AGITE"
-    elif compteur >= 10:
+    elif compteur >= 20:
         etat ="AGITE"
-    else:
+    elif compteur <= 5 :
         etat ="ENDORMI"
+    else:
+        if ancien_etat != "":
+            etat = ancien_etat
+        else:
+            etat = "ENDORMI"
+
+
     if etat != ancien_etat:
         if etat == "ENDORMI":
             music.stop()
