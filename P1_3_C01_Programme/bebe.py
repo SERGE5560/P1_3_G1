@@ -38,10 +38,11 @@ dernier_envoi_temp = -10000   # permet l'envoi immédiat dès que la connexion e
 #            Variables Menu
 #============================================
 
-options = ["1=OFf", "2=T", "3=H" , "4=L"]
+options = ["Off", "T", "H" , "L"]
 index = 0
 allume = False
 en_app = False
+app_courante = ""
 
 
 
@@ -85,8 +86,6 @@ def allumer():
     display.on()
     allumer_progressif()
     sleep(1000)
-    display.show(Image.ASLEEP)
-    sleep(2000)
     afficher_menu()
 
 
@@ -127,20 +126,20 @@ def lancer_option():
     pre: _   
     post: il permet de lanncer l'option courant
     """
-    global en_app
+    global en_app, app_courante
     choix = options[index]
-
-    if choix == "1=OFf":
+    app_courante = choix
+    if choix == "Off":
         eteindre()
-    elif choix == "2=T":
+    elif choix == "T":
         en_app = True
         display.clear()
         display.scroll(str(temperature()) + "C", wait=False, delay=120)
-    elif choix == "3=H":
+    elif choix == "H":
         en_app = True
         display.clear()
         display.show(Image.HEART)
-    elif choix == "4=L":
+    elif choix == "L":
         # Affiche la quantité de lait synchronisée avec le micro:bit parent
         en_app = True
         display.clear()
@@ -495,7 +494,15 @@ def main():
             if pin_logo.is_touched():
                 retour_menu()
                 sleep(200)
-
+                
+            elif app_courante == "T":
+                if button_b.was_pressed():
+                    display.scroll(str(temperature()) + "C", wait=False, delay=120)
+                if pin_logo.is_touched():
+                    retour_menu()
+                    sleep(200)
+            
+            
         else:
             if button_a.was_pressed():
                 option_suivante()
