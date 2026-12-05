@@ -3,6 +3,9 @@ import radio
 import random
 import music
 
+#=====================================================
+#				Parent
+#=====================================================
 
 #=======================
 #  Connection Radio
@@ -19,7 +22,7 @@ options = ["1=OFf", "2=T", "3=H" ,"4=L"]            # Menu principal : OFF, Temp
 sous_option4 = ["1=CL", "2=ML", "3=RL"]             # Sous-menu du lait : Consulter / Modifier
 sous_option4_2 = ["1= 1mL", "2=10mL", "3=25mL"]     # Sous-menu modifier lait : Modifier suivant une quantité
 index = 0                # Position dans le menu principal (options)
-sous_index = 0           # Position dans le sous-menu du lait (sous_option4)
+sous_index = 0           # Position dans le sous-menu du lait (sous_option)
 sous_index_4 = 0         # Position dans le sous-menu du lait (sous_option4)
 allume = False           # True = écran allumé ; False = éteint (attend un appui sur A)
 en_app = False           # True = on est dans une application du menu principal
@@ -43,6 +46,7 @@ nonce_list = set()
 baby_state = 0
 doses_lait = 0           # Nombre de doses de lait
 l_crt = 0
+bebe_temp = "?"          # Dernière température reçue du bébé (paquet 0x02)
 
 #====================================================
 #                Fonctions Menu
@@ -158,7 +162,8 @@ def lancer_option(menu):
         elif choix == "2=T":
             en_app = True
             display.clear()
-            display.scroll(str(temperature()) + "C", wait=False, delay=120)
+            # Affiche la température reçue du bébé (et non celle du parent)
+            display.scroll(bebe_temp + "C", wait=False, delay=120)
         elif choix == "3=H":
             en_app = True
             display.clear()
@@ -483,7 +488,7 @@ def main():
           1. établit la connexion sécurisée, puis reçoit l'état du bébé
           2. gère le mini OS (menu, applications, sous-menus du lait)
     """
-    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state
+    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state, bebe_temp
 
     while True:
         # 1. Connexion initiale ou réception des états du bébé
@@ -515,13 +520,20 @@ def main():
                     elif message in ("ENDORMI", "0"):
                         music.stop()
                         display.show(Image.ASLEEP)
+                        
                 # Réception alerte température anormale du bébé
                 elif typ== "0x02" :
-                    allume = True
-                    display.on()
-                    music.play(music.BA_DING, wait=False)
-                    bebe_temp = str(message)
-                    display.scroll(str(message), wait=False, delay=100)
+                    if message is not None:
+                        bebe_temp = str(message)
+                        
+                        if int(bebe_temp) < 17 or int(bebe_temp) > 21:
+                            allume = True
+                            display.on()
+                            music.play(music.BA_DING, wait=False)
+                            
+                        # Si on est déjà dans l'appli température, rafraîchit l'affichage
+                        if allume and en_app and app_courante == "2=T":
+                            display.scroll(bebe_temp + "C", wait=False, delay=120)
 
         # 2. Mini OS : on regarde à quel niveau de navigation on se trouve
         if not allume:
@@ -534,7 +546,7 @@ def main():
                 if en_sousapp_4:
                     # Niveau 4 : saisie de la quantité (A=+inc, B=0, A+B=-inc, logo=valider)
                     doses_lait = gerer_lait(doses_lait)
-                    if accelerometer.was_gesture("shake"):
+                    if pin_logo.is_touched():
                         retour_menu(sous_option4_2)        # retour au choix de l'incrément
                         sleep(200)
                 elif en_sousapp:
@@ -544,12 +556,12 @@ def main():
                             option_suivante(sous_option4_2)
                         elif button_b.was_pressed():
                             lancer_option(sous_option4_2)
-                        elif accelerometer.was_gesture("shake"):
+                        elif pin_logo.is_touched():
                             retour_menu(sous_option4)      # retour au sous-menu du lait
                             sleep(200)
                     else:
                         # Niveau 3 : consultation ("1=CL"), shake pour revenir
-                        if accelerometer.was_gesture("shake"):
+                        if pin_logo.is_touched():
                             retour_menu(sous_option4)
                             sleep(200)
                 else:
@@ -558,14 +570,19 @@ def main():
                         option_suivante(sous_option4)
                     elif button_b.was_pressed():
                         lancer_option(sous_option4)
-                    elif accelerometer.was_gesture("shake"):
+                    elif pin_logo.is_touched():
                         retour_menu(options)               # retour au menu principal
                         sleep(200)
-            else:
+            elif app_courante == "2=T":
                 # Niveau 2 : autres applications (température, cœur)
-                if button_b.was_pressed() and app_courante = "2=T":
-                    display(bebe_temp)
-                if accelerometer.was_gesture("shake"):
+                if button_b.was_pressed():
+                    display.scroll(bebe_temp + "C", wait=False, delay=120)
+                if pin_logo.is_touched():
+                    retour_menu(options)
+                    sleep(200)
+            
+            else:
+                if pin_logo.is_touched():
                     retour_menu(options)
                     sleep(200)
         else:

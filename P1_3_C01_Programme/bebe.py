@@ -29,7 +29,9 @@ baby_state = 0
 doses_lait = 0
 set_volume(100)
 
-dernier_envoi_temp = 0
+dernier_envoi_temp = -10000   # permet l'envoi immédiat dès que la connexion est établie
+
+
 ##		MINI OS
 
 #============================================
@@ -203,15 +205,12 @@ def surveiller_bebe(compteur, ancien_etat):
 
 def surveiller_temperature():
     global dernier_envoi_temp
-    maintenant = running_time()
-    # Envoie la température toutes les 10 secondes sans bloquer le micro:bit
-    if connexion_established and (maintenant - dernier_envoi_temp >= 10000):
-        temp = temperature()
-        dernier_envoi_temp = maintenant
-        if temp < 17 or temp > 21:
-            send_packet(connexion_key, "0x02", "Temp anormale: " + str(temp) + "C")
-        else:
-            send_packet(connexion_key, "T", str(temp))
+    # Envoie la température toutes les 10 secondes
+    if connexion_established:
+        maintenant = running_time()
+        if maintenant - dernier_envoi_temp >= 10000:
+            dernier_envoi_temp = maintenant
+            send_packet(connexion_key, "0x02", str(temperature()))
 #==================================================
 #            Code pour la Cripto
 #==================================================
@@ -474,7 +473,7 @@ def main():
                 connexion_established = True
                 if allume:
                     display.show(Image.YES)
-                    sleep(500)
+                    sleep(1000)
                     afficher_menu()
         # Une fois connecté, écoute les mises à jour de la quantité de lait (paquet 0x04)
         else:
@@ -489,7 +488,7 @@ def main():
                 allumer()
 
         elif en_app:
-            if accelerometer.was_gesture("shake") or (button_a.is_pressed() and button_b.is_pressed()):
+            if pin_logo.is_touched():
                 retour_menu()
                 sleep(200)
 
