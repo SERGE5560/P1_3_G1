@@ -57,9 +57,13 @@ def allumer_progressif():
     pre: _
     post: simule un allumage progressif des LEDs (luminosité de 0 à 9)
     """
-    for lum in range(0, 10):
-        ligne = str(lum) * 5                          # une ligne de 5 LEDs à la luminosité 'lum'
-        display.show(Image(":".join([ligne] * 5)))    # 5 lignes identiques = toute la matrice
+    for x in range(0, 10):                      # Affichage progressive de l'image pacman (Parent)
+        ligne1 = '0' + str(x)*4
+        ligne2 = str(x)*2 + '0' + str(x) + '0'
+        ligne3 = str(x)*3 + '0'*2
+        ligne4 = str(x)*4 + '0'
+        ligne5 = '0' + str(x)*4
+        display.show(Image(":".join([ligne1, ligne2, ligne3, ligne4, ligne5])))    # 5 lignes identiques = toute la matrice
         sleep(80)
 
 

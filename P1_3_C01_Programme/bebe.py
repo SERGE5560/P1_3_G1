@@ -51,9 +51,13 @@ def allumer_progressif():
     pre: _
     post: s'occupe de simuler un allumage à intensité progressive de LEDs du microbit
     """
-    for lum in range(0, 10):
-        ligne = str(lum) * 5
-        display.show(Image(":".join([ligne] * 5)))
+    for x in range(0, 10):                                                          # Affichage progressif(fantome)
+        ligne1 = str(x)*5
+        ligne2 = str(x) + '0' + str(x) + '0' + str(x)
+        ligne3 = str(x)*5
+        ligne4 = str(x)*5
+        ligne5 = str(x) + '0' + str(x) + '0' + str(x)
+        display.show(Image(":".join([ligne1, ligne2, ligne3, ligne4, ligne5])))     # lignes = toute l'image fantôme
         sleep(80)
 
 
