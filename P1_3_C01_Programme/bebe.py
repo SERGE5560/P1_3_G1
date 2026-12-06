@@ -208,7 +208,7 @@ def surveiller_bebe(compteur, ancien_etat):
             music.stop()
             # Réaffiche le menu si l'écran est allumé au lieu de laisser l'écran vide
             if allume:
-                afficher_menu()
+                retour_menu()
             else:
                 display.clear()
         elif etat == "AGITE":
@@ -520,10 +520,9 @@ def main():
             elif app_courante == "T":
                 if button_b.was_pressed():
                     display.scroll(str(temperature()) + "C", wait=False, delay=120)
-                if pin_logo.is_touched():
-                    retour_menu()
-                    sleep(200)
-            
+            elif app_courante == "L":
+                if button_b.was_pressed():
+                    display.scroll(str(doses_lait) + "mL", wait=False, delay=120)
             
         else:
             if button_a.was_pressed():
