@@ -543,11 +543,6 @@ def main():
                     retour_menu()
                     sleep(200)
 
-            elif app_courante == "S":
-                # B = rafraîchit le niveau sonore mesuré à l'instant (le logo est géré plus haut)
-                if button_b.was_pressed():
-                    display.scroll(str(microphone.sound_level()), wait=False, delay=120)
-
             elif app_courante == "L":
                 if button_b.was_pressed():
                     display.scroll(str(doses_lait) + "mL", wait=False, delay=120)

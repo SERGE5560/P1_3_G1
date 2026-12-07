@@ -19,6 +19,7 @@ Elles te servent à :
 
 * savoir quand le bébé s'agite ou qu'il tombe ;
 * savoir si la chambre est trop chaude ou trop froide ;
+* Avoir un billet de confirmation de son etat d'éveil ;
 * noter combien de lait il a bu dans la journée.
 
 Les deux cartes sont **déjà programmées** : il n'y a rien à installer. Tu les branches, et c'est parti.
@@ -75,7 +76,7 @@ Les deux cartes sont **déjà programmées** : il n'y a rien à installer. Tu le
 |-|-|
 |**Off**|Éteint l'écran|
 |**T**|Montre la température de la chambre (en °C)|
-|**H**|Montre un cœur|
+|**S**|Montre l'ambiance sonnore autour du bébé|
 |**L**|Gère le lait (voir plus bas)|
 
 Pour **revenir au menu** quand tu es dans une option : touche le **logo**.
