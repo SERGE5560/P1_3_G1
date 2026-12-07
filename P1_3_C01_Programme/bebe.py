@@ -31,6 +31,7 @@ doses_lait = 0
 set_volume(100)
 
 dernier_envoi_temp = -10000   # permet l'envoi immédiat dès que la connexion est établie
+dernier_envoi_son = -10000    # permet l'envoi immédiat dès que la connexion est établie
 
 
 ##		MINI OS
@@ -39,7 +40,7 @@ dernier_envoi_temp = -10000   # permet l'envoi immédiat dès que la connexion e
 #            Variables Menu
 #============================================
 
-options = ["Off", "T", "H" , "L"]
+options = ["Off", "T", "S", "L"]            # Off, Température, Son, Lait
 index = 0
 allume = False
 en_app = False
@@ -136,10 +137,10 @@ def lancer_option():
         en_app = True
         display.clear()
         display.scroll(str(temperature()) + "C", wait=False, delay=120)
-    elif choix == "H":
+    elif choix == "S":
         en_app = True
         display.clear()
-        display.show(Image.HEART)
+        display.scroll(str(microphone.sound_level()), wait=False, delay=120)
     elif choix == "L":
         # Affiche la quantité de lait synchronisée avec le micro:bit parent
         en_app = True
@@ -236,6 +237,24 @@ def surveiller_temperature():
         if maintenant - dernier_envoi_temp >= 10000:
             dernier_envoi_temp = maintenant
             send_packet(connexion_key, "0x02", str(temperature()))
+
+def surveiller_son():
+    """
+    pre: _
+    post: toutes les 10 s (sans bloquer le programme), relève le niveau sonore
+          ambiant (0 à 255) et l'envoie au parent dans un paquet chiffré 0x05
+    """
+    global dernier_envoi_son
+    if connexion_established:
+        maintenant = running_time()
+        if maintenant - dernier_envoi_son >= 10000:
+            dernier_envoi_son = maintenant
+            niv = microphone.sound_level()
+            if niv <= 149 :
+                send_packet(connexion_key, "0x05", "calme")
+            elif niv > 150 :
+                send_packet(connexion_key, "0x05", "bruits")
+                
 #==================================================
 #            Code pour la Cripto
 #==================================================
@@ -523,6 +542,11 @@ def main():
                 if pin_logo.is_touched():
                     retour_menu()
                     sleep(200)
+
+            elif app_courante == "S":
+                # B = rafraîchit le niveau sonore mesuré à l'instant (le logo est géré plus haut)
+                if button_b.was_pressed():
+                    display.scroll(str(microphone.sound_level()), wait=False, delay=120)
             
             
         else:
@@ -530,9 +554,11 @@ def main():
                 option_suivante()
             elif button_b.was_pressed():
                 lancer_option()
-        # 3. Surveillance des mouvements du bebe et de la temperature du bebe
+        # 3. Surveillance des mouvements du bebe, de la temperature du bebe, et de l'ambiance sonore
         compteur, ancien_etat = surveiller_bebe(compteur, ancien_etat)
         surveiller_temperature()
+        surveiller_son()
+
 
         sleep(50)
 

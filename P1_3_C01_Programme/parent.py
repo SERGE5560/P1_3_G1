@@ -18,7 +18,7 @@ radio.config(group=1)
 #============================================
 
 
-options = ["Off", "T", "H" ,"L"]            # Menu principal : OFF, Température, Cœur, Lait
+options = ["Off", "T", "S" ,"L"]            # Menu principal : OFF, Température, Son, Lait
 sous_option4 = ["CL", "ML", "RL"]             # Sous-menu du lait : Consulter / Modifier
 sous_option4_2 = ["1mL", "10mL", "25mL"]     # Sous-menu modifier lait : Modifier suivant une quantité
 index = 0                # Position dans le menu principal (options)
@@ -49,6 +49,7 @@ baby_state = 0
 doses_lait = 0           # Nombre de doses de lait
 l_crt = 0
 bebe_temp = "?"          # Dernière température reçue du bébé (paquet 0x02)
+bebe_son = "?"          # Dernier etat sonore reçue du bébé (paquet 0x05)
 dernier_alerte_temp = -120000  # Permet une première alerte immédiate
 temp_alerte= 120000
 
@@ -155,7 +156,7 @@ def lancer_option(menu):
     """
     pre: menu est 'options', 'sous_option4' ou 'sous_option4_2'
     post: lance l'option courante du menu donné
-          - options        : "OFf" éteint, "T" température, "H" cœur, "L" ouvre le sous-menu du lait
+          - options        : "OFf" éteint, "T" température, "S" son, "L" ouvre le sous-menu du lait
           - sous_option4   : "CL" consulte, "ML" ouvre le choix de l'incrément, "RL" remet à zéro
           - sous_option4_2 : fixe l'incrément (1, 10 ou 25 mL) et passe à la saisie de la quantité
     """
@@ -170,10 +171,10 @@ def lancer_option(menu):
             display.clear()
             # Affiche la température reçue du bébé (et non celle du parent)
             display.scroll(bebe_temp + "C", wait=False, delay=120)
-        elif choix == "H":
+        elif choix == "S":
             en_app = True
             display.clear()
-            display.show(Image.HEART)
+            display.scroll(bebe_son, wait=False, delay=120)
         elif choix == "L":
             en_app = True                    # on entre dans l'appli lait...
             display.clear()
@@ -494,7 +495,7 @@ def main():
           1. établit la connexion sécurisée, puis reçoit l'état du bébé
           2. gère le mini OS (menu, applications, sous-menus du lait)
     """
-    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state, bebe_temp, dernier_alerte_temp, temp_alert ,alarme_active
+    global allume, en_app, en_sousapp, app_courante, doses_lait, connexion_established, connexion_key, baby_state, bebe_temp, dernier_alerte_temp, temp_alert ,alarme_active, bebe_son
 
     while True:
         # 1. Connexion initiale ou réception des états du bébé
@@ -546,6 +547,14 @@ def main():
                         if allume and en_app and app_courante == "T":
                             display.scroll(bebe_temp + "C", wait=False, delay=120)
 
+                # Réception du niveau sonore du bébé
+                elif typ == "0x05" :
+                    if message is not None:
+                        bebe_son = str(message)
+                        # Si on est déjà dans l'appli son, rafraîchit l'affichage
+                        if allume and en_app and app_courante == "S":
+                            display.scroll(bebe_son, wait=False, delay=120)
+
         # Acquittement de l'alarme : coupe la sonnerie dès que le parent appuie sur A, B ou touche le logo
         if alarme_active and (button_a.is_pressed() or button_b.is_pressed() or pin_logo.is_touched()):
             music.stop()
@@ -590,9 +599,15 @@ def main():
                         retour_menu(options)               # retour au menu principal
                         sleep(200)
             elif app_courante == "T":
-                # Niveau 2 : autres applications (température, cœur)
+                # Niveau 2 : application température
                 if button_b.was_pressed():
                     display.scroll(bebe_temp + "C", wait=False, delay=120)
+                if pin_logo.is_touched():
+                    retour_menu(options)
+                    sleep(200)
+            elif app_courante == "S":
+                if button_b.was_pressed():
+                    display.scroll(bebe_son, wait=False, delay=120)
                 if pin_logo.is_touched():
                     retour_menu(options)
                     sleep(200)
