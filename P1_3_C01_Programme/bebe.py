@@ -252,7 +252,7 @@ def surveiller_son():
             niv = microphone.sound_level()
             if niv <= 149 :
                 send_packet(connexion_key, "0x05", "calme")
-            elif niv > 150 :
+            elif niv >= 150 :
                 send_packet(connexion_key, "0x05", "bruits")
                 
 #==================================================
