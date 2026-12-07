@@ -1,0 +1,143 @@
+% ==================== SECTION 1 ====================
+\section{Introduction et Cahier des charges}
+
+\subsection{Contexte et objectifs}
+La surveillance d'un nourrisson à distance nécessite un dispositif fiable, réactif et sécurisé, capable d'alerter immédiatement les parents tout en restant simple d'utilisation. Dans le cadre de ce projet, nous avons conçu un babyphone connecté reposant sur deux cartes \textbf{BBC micro:bit V2} programmées en MicroPython : une unité \textbf{Bébé} (\texttt{bebe.py}) dédiée à l'acquisition des capteurs et une unité \textbf{Parent} (\texttt{parent.py}) assurant le contrôle et la réception des alertes.
+
+Ce système répond à quatre objectifs principaux :
+\begin{itemize}
+    \item \textbf{Détection comportementale en temps réel :} analyser l'agitation et les chutes éventuelles du bébé afin de déclencher une berceuse apaisante et de prévenir instantanément le parent.
+    \item \textbf{Ergonomie et autonomie :} concevoir une interface claire adaptée à la matrice LED $5 \times 5$, intégrant un mode nuit à faible consommation réveillable automatiquement en cas d'alerte.
+    \item \textbf{Suivi nutritionnel partagé :} enregistrer les quantités de lait administrées au bébé et synchroniser ces données par voie radio entre les deux cartes.
+    \item \textbf{Sécurisation des échanges sans fil :} protéger les communications radio contre l'écoute, l'usurpation et le rejeu de paquets grâce à une authentification initiale et au chiffrement des trames.
+\end{itemize}
+
+\subsection{Respect du cahier des charges et gestion du planning}
+L'ensemble des fonctionnalités demandées dans le cahier des charges a été intégralement réalisé et validé sans aucun oubli (interface Mini OS, détection de l'agitation, suivi synchronisé du lait et sécurisation des échanges radio), complété par une fonctionnalité avancée de surveillance thermique.
+
+Concernant l'organisation du travail, un planning prévisionnel avait été établi pour répartir les tâches au sein du groupe. Bien que tous les livrables aient été finalisés dans les délais, certaines estimations horaires ont été dépassées : des tâches initialement prévues sur $2\,\mathrm{heures}$ ont nécessité $1$ à $2\,\mathrm{jours}$ en raison des phases de débogage, des tests radio sur matériel réel et de l'intégration finale du code.
+
+% ==================== SECTION 2 ====================
+\section{Architecture et protocole de communication}
+
+Le système repose sur deux cartes \textbf{BBC micro:bit V2} communiquant sans fil grâce au module \texttt{radio} de MicroPython. Afin d'éviter les interférences avec les autres groupes en classe, les deux unités sont configurées sur un groupe dédié (\texttt{radio.config(group=1)}).
+
+\subsection{Format des messages TLV}
+Pour structurer les échanges radio de manière fiable, nous avons conçu un protocole applicatif inspiré du modèle \textbf{TLV (\textit{Type-Length-Value})}. Chaque trame est assemblée par la fonction \texttt{fmt\_packet()} selon la syntaxe :
+\begin{center}
+    \texttt{TYPE|LONGUEUR|NONCE:CONTENU}
+\end{center}
+\begin{itemize}
+    \item \textbf{Type (\texttt{TYPE}) :} identifie la nature du message (authentification, température, état du bébé ou lait).
+    \item \textbf{Longueur (\texttt{LONGUEUR}) :} indique le nombre exact de caractères du champ suivant (\texttt{NONCE:CONTENU}), permettant à \texttt{receive\_packet()} de vérifier que la trame n'a pas été tronquée.
+    \item \textbf{Valeur (\texttt{NONCE:CONTENU}) :} associe un identifiant unique à 5 chiffres (\texttt{NONCE}) à la donnée utile (\texttt{CONTENU}), séparés par le caractère \texttt{« : »}.
+\end{itemize}
+
+\subsection{Types de messages}
+Cinq types de trames assurent l'ensemble des échanges chiffrés entre les deux cartes micro:bit :
+
+\begin{center}
+\small
+\begin{tabular}{|c|c|c|p{6cm}|}
+\hline
+\textbf{Type} & \textbf{Sens} & \textbf{Mode} & \textbf{Contenu et rôle} \\
+\hline
+\texttt{0x01} & Bébé $\leftrightarrow$ Parent & Démarrage & Défi aléatoire puis empreinte hachée (authentification) \\
+\hline
+\texttt{0x02} & Bébé $\rightarrow$ Parent & Périodique (10 s) & Température ambiante en $^{\circ}\mathrm{C}$ \\
+\hline
+\texttt{0x03} & Bébé $\rightarrow$ Parent & Événementiel & État moteur (\texttt{ENDORMI}, \texttt{AGITE}, \texttt{TRES\_AGITE}) \\
+\hline
+\texttt{0x04} & Parent $\rightarrow$ Bébé & Événementiel & Quantité totale de lait administrée (\texttt{doses\_lait}) \\
+\hline
+\texttt{0x05} & Bébé $\rightarrow$ Parent & Périodique (10 s) & Ambiance sonore de la chambre (\texttt{calme} ou \texttt{bruits}) \\
+\hline
+\end{tabular}
+\end{center}
+
+% ==================== SECTION 3 ====================
+\section{Sécurisation des échanges}
+
+Pour protéger les communications radio contre l'écoute et l'injection de faux messages, nous avons sécurisé notre protocole autour de trois mécanismes :
+\begin{itemize}
+    \item \textbf{Chiffrement des trames :} intégration de la fonction \texttt{vigenere()} fournie dans \texttt{send\_packet()} et \texttt{receive\_packet()} afin de chiffrer l'ensemble des paquets TLV.
+    \item \textbf{Clé de session dynamique (\texttt{0x01}) :} au démarrage, un échange défi-réponse (\textit{challenge-response} vérifié via \texttt{hashing()}) permet de dériver la clé commune $\texttt{connexion\_key} = \texttt{key} + \texttt{challenge\_response}$.
+    \item \textbf{Anti-rejeu et limites :} chaque trame intègre un identifiant unique à 5 chiffres (\texttt{nonce}) contrôlé à la réception (\texttt{nonce\_list}) pour bloquer les doublons, bien que la clé initiale \texttt{"KEYWORD"} reste inscrite en clair dans le code.
+\end{itemize}
+
+% ==================== SECTION 4 ====================
+\section{Fonctionnalités et choix d'implémentation}
+
+\subsection{Synthèse des fonctionnalités implémentées}
+Toutes les fonctionnalités ont été implémentées et testées sur les deux cartes (les instructions détaillées de lancement et d'utilisation de l'interface sont disponibles dans le fichier \texttt{README.md} de notre dépôt Git) :
+
+\begin{center}
+\small
+\begin{tabular}{|p{3.3cm}|p{8.4cm}|c|}
+\hline
+\textbf{Fonctionnalité} & \textbf{Description succincte} & \textbf{Statut} \\
+\hline
+Mini OS \& Navigation & Défilement des menus (\texttt{A}), sélection des options (\texttt{B}), retour via le logo tactile (\texttt{pin\_logo}) et mode nuit (\texttt{Off}) à allumage progressif (fantôme / Pac-Man). & Validé \\
+\hline
+Surveillance sommeil & Détection 3D des mouvements et chutes (\texttt{0x03}), berceuses côté Bébé et réveil automatique avec alarme sonore côté Parent. & Validé \\
+\hline
+Suivi du lait & Consultation (\texttt{CL}), ajout par paliers (1, 10, 25 mL), remise à zéro (\texttt{RL}) et synchronisation bidirectionnelle (\texttt{0x04}). & Validé \\
+\hline
+Sécurité radio & Authentification défi-réponse (\texttt{0x01}), clé de session dynamique, chiffrement de Vigenère et protection anti-rejeu par nonces. & Validé \\
+\hline
+Surveillance thermique & Envoi périodique toutes les 10 s (\texttt{0x02}), consultation en direct (\texttt{T}) et alerte hors plage ($< 17^{\circ}\mathrm{C}$ ou $> 21^{\circ}\mathrm{C}$). & Validé \\
+\hline
+Surveillance sonore & Relevé périodique toutes les 10 s (\texttt{0x05}) de l'ambiance de la chambre (\texttt{calme} ou \texttt{bruits}) et consultation en direct (\texttt{S}). & Validé \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Détails de la fonctionnalité avancée : surveillance thermique}
+En complément du cahier des charges, nous avons développé un suivi thermique complet entre les deux unités :
+\begin{itemize}
+    \item \textbf{Acquisition et envoi périodique (\texttt{0x02}) :} dès que la connexion est établie (\texttt{connexion\_established}), la carte Bébé (\texttt{surveiller\_temperature()}) relève sa température ambiante toutes les $10\,\mathrm{secondes}$ grâce à l'horloge non bloquante \texttt{running\_time()} (avec un premier envoi immédiat) et la transmet via un paquet chiffré \texttt{0x02}.
+    \item \textbf{Consultation et alerte côté Parent :} à chaque réception d'un paquet \texttt{0x02}, le Parent met à jour la variable \texttt{bebe\_temp} (et rafraîchit automatiquement l'affichage si le menu \texttt{T} est ouvert). Si la température sort de la plage de confort ($< 17^\circ\mathrm{C}$ ou $> 21^\circ\mathrm{C}$), l'écran Parent se rallume automatiquement et déclenche une alarme sonore (\texttt{BA\_DING}), régulée par un délai de sécurité de $2\,\mathrm{minutes}$ (\texttt{temp\_alerte}) pour éviter toute répétition intempestive.
+\end{itemize}
+
+\subsection{Détails de la fonctionnalité avancée : surveillance sonore}
+Comme fonctionnalité supplémentaire, nous avons développé un suivi sonore entre les deux unités :
+\begin{itemize}
+    \item \textbf{Acquisition et envoi périodique (\texttt{0x05}) :} dès que la connexion est établie (\texttt{connexion\_established}), la carte Bébé (\texttt{surveiller\_son()}) relève le niveau sonore ambiant (de 0 à 255) toutes les 10 secondes grâce à l'horloge non bloquante \texttt{running\_time()} (avec un premier envoi immédiat). Elle classe l'environnement en \texttt{"calme"} (niveau $\le 149$) ou \texttt{"bruits"} (niveau $\ge 150$) et le transmet via un paquet chiffré \texttt{0x05}.
+    \item \textbf{Consultation côté Parent :} à chaque réception d'un paquet \texttt{0x05}, le Parent met à jour la variable \texttt{bebe\_son} et rafraîchit automatiquement l'affichage si le menu \texttt{S} est ouvert.
+\end{itemize}
+\subsection{Choix d'implémentation}
+Plusieurs choix techniques ont permis d'optimiser la réactivité du système par rapport à une approche basique :
+\begin{itemize}
+    \item \textbf{Exécution non bloquante :} l'utilisation conjointe de \texttt{running\_time()} et de \texttt{wait=False} (affichage défilant et mélodies, avec \texttt{loop=True} acquittable manuellement sur l'alarme critique) permet de faire cohabiter capteurs, radio et Mini OS sans figer les boutons.
+    \item \textbf{Filtrage inertiel et détection de chute :} \texttt{surveiller\_bebe()} soustrait la gravité à la norme 3D ($\left|\sqrt{x^2+y^2+z^2} - 1000\right|$) pour faire évoluer un compteur à inertie ($0$ à $60$) avec hystérésis (évitant les alertes répétées), couplé à une détection de chute par apesanteur ($\text{norme} < 450\,\mathrm{mg}$ sur $100\,\mathrm{ms}$) et au geste \texttt{freefall}.
+    \item \textbf{Synchronisation du lait :} chaque validation via \texttt{pin\_logo} ou remise à zéro (\texttt{RL}) transmet le total \texttt{doses\_lait} via le paquet \texttt{0x04}, permettant au Bébé d'afficher également la quantité reçue dans son propre menu \texttt{L}.
+\end{itemize}
+% ==================== SECTION 5 ====================
+\section{Tests et difficultés rencontrées}
+
+\subsection{Tests réalisés}
+Chaque module a été validé sur les cartes physiques : appairage initial \texttt{0x01}, simulation d'agitation modérée et de chute libre \texttt{0x03}, réveil automatique de l'écran Parent depuis le mode nuit, ajout et remise à zéro du lait \texttt{0x04}, déclenchement de l'alerte thermique \texttt{0x02} en chauffant le capteur au-delà de $21^{\circ}\mathrm{C}$ , ainsi que le basculement de l'ambiance sonore \texttt{0x05} entre \texttt{calme} et \texttt{bruits}.
+\subsection{Difficultés rencontrées et solutions}
+\begin{itemize}
+    \item \textbf{Interférences radio en salle :} la réception de messages provenant d'autres groupes provoquait des erreurs de décodage. L'isolation sur le canal \texttt{group=1} et l'encapsulation de \texttt{receive\_packet()} dans un bloc \texttt{try/except} ont résolu le problème.
+    \item \textbf{Saturation d'alertes thermiques :} un envoi toutes les $10\,\mathrm{s}$ déclenchait l'alarme en continu lors d'un dépassement de seuil. L'ajout d'un minuteur \texttt{dernier\_alerte\_temp} de $120\,\mathrm{s}$ côté Parent a permis d'alerter efficacement sans saturer l'utilisateur.
+\end{itemize}
+% ==================== SECTION 6 ====================
+\section{Dynamique de groupe}
+Le travail a été réparti par pôles fonctionnels entre les membres du groupe : architecture du Mini OS et menus du lait, surveillance de l'accéléromètre et de la température, et protocole radio sécurisé. L'utilisation d'un dépôt Git partagé a facilité le suivi de l'avancement et la fusion des fichiers \texttt{bebe.py} et \texttt{parent.py}. Malgré quelques conflits de fusion lors de la mise en commun finale et une sous-estimation du temps de test sur matériel réel, la coordination du groupe a permis de livrer un système complet dans les délais.
+% ==================== SECTION 7 ====================
+
+\section{Perspectives d'amélioration}
+Bien que le système réponde à l'ensemble des besoins initiaux, plusieurs évolutions matérielles et logicielles pourraient enrichir le dispositif :
+\begin{itemize}
+    \item \textbf{Bibliothèque étendue de mélodies :} actuellement, la carte Bébé ne déclenche qu'une courte séquence de notes lors d'une agitation modérée et l'air \texttt{music.ODE} en cas d'alerte critique. L'ajout de plusieurs berceuses sélectionnables à distance depuis le menu Parent permettrait d'adapter l'apaisement au bébé.
+    \item \textbf{Détection intelligente des pleurs :} la surveillance sonore actuelle (\texttt{0x05}) relève uniquement un dépassement ponctuel de seuil toutes les 10 secondes (\texttt{calme} ou \texttt{bruits}). L'analyse de la durée et de la répétition des pics sonores permettrait de différencier spécifiquement les pleurs du nourrisson d'un bruit ambiant passager et de déclencher une alerte immédiate.
+    \item \textbf{Veilleuse et mode silencieux :} l'ajout d'une veilleuse LED à intensité réglable sur l'unité Bébé ainsi que d'un mode silencieux (alerte uniquement visuelle) sur l'unité Parent améliorerait le confort d'utilisation durant la nuit.
+    \item \textbf{Sécurisation de la clé initiale :} le stockage de la clé de départ en mémoire non volatile (plutôt qu'en clair via \texttt{"KEYWORD"} dans le code source) renforcerait la confidentialité des échanges.
+\end{itemize}
+
+% ==================== SECTION 8 ====================
+
+
+\section{Conclusion}
+Ce projet nous a permis de mettre en pratique la programmation embarquée sous contraintes matérielles strictes  et de mesurer l'importance d'une architecture modulaire et non bloquante. Au-delà des acquis techniques en protocoles radio, cryptographie et traitement de capteurs, cette expérience nous a appris à mieux anticiper le temps nécessaire aux tests sur matériel réel et à collaborer efficacement en équipe via Git.
