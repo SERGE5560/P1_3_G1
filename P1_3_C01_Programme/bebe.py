@@ -40,7 +40,7 @@ dernier_envoi_son = -10000    # permet l'envoi immédiat dès que la connexion e
 #            Variables Menu
 #============================================
 
-options = ["Off", "T", "S", "L"]            # Off, Température, Son, Lait
+options = ["Off", "T", "L"]            # Off, Température, Son, Lait
 index = 0
 allume = False
 en_app = False
