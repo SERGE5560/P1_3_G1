@@ -340,25 +340,14 @@ def fmt_packet(lst) :
     return msg
 
 
-def fmt_read(fmt) :
-    """
-        pre : prend le format sous forme de chaine de carractère
-        post :retourne une liste contenant les details du format(type, longeur, contenu) dans l'odre
-        dans le quel est venu le format
-    """
-    lst = []
-    crt = ""
-    fmt1 = str(fmt) + "|"
-    for i in fmt1 :
-        if i != "|" :
-            crt = crt + i
-        else :
-            lst.append(crt)
-            crt = ""
-    return lst
+
 
 def nouveau_nonce():
     """
+        pre: -
+        
+        post: retourne une nouvelle valeur (nonce)
+                et ajoute la nouvelle valeur dans la liste nonce_emis(). 
     
     """
     
