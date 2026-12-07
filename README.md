@@ -72,12 +72,12 @@ Les deux cartes sont **déjà programmées** : il n'y a rien à installer. Tu le
 2. Quand les cartes sont connectées, un **✔** s'affiche un court instant.
 3. Appuie sur **A** pour passer d'une option à l'autre, et sur **B** pour choisir celle qui est affichée.
 
-| Ce qui s'affiche | Ce que ça fait                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| **Off**          | Éteint l'écran                                                                         |
-| **T**            | Montre la température de la chambre (en °C)                                            |
-| **S**            | Montre l'ambiance sonnore autour du bébé(disponible uniquement sur le microbit parent) |
-| **L**            | Gère le lait (ou consulter la quantité de lait sur le microbit parent)                 |
+| Ce qui s'affiche | Ce que ça fait                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| **Off**          | Éteint l'écran                                                                          |
+| **T**            | Montre la température de la chambre (en °C)                                             |
+| **S**            | Montre l'ambiance sonnore autour du bébé (disponible uniquement sur le microbit parent) |
+| **L**            | Gère le lait (ou consulter la quantité de lait sur le microbit parent)                  |
 
 Pour **revenir au menu** quand tu es dans une option : touche le **logo**.
 
@@ -143,13 +143,13 @@ Sur la carte **Enfant**, quand le bébé s'agite, un cœur s'affiche et une peti
 
 
 
-| Problème                                                     | Que faire                                                                      |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Rien ne s'affiche                                            | Appuie sur **A** : la carte est peut-être juste éteinte                        |
-| Pas de ✔, pas d'alertes                                      | Attends quelques secondes. Sinon, **débranche puis rebranche les deux cartes** |
-| Une carte a redémarré                                        | Redémarre **aussi** l'autre                                                    |
-| Le lait est revenu à 0                                       | C'est normal : le total s'efface quand on coupe l'alimentation des cartes      |
-| Si un élément a été scrollé et qu'il n'y a plus rien affiché | Rentrer d'une fois en arriere et revenir dans le menu souhaité                 |
+| Problème                                                     | Que faire                                                                                             |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Rien ne s'affiche                                            | Appuie sur **A** : la carte est peut-être juste éteinte                                               |
+| Pas de ✔, pas d'alertes                                      | Attends quelques secondes. Sinon, **appuyer sur le bouton à l'arriere pour reinitialiser l'appareil** |
+| Une carte a redémarré                                        | Redémarre **aussi** l'autre                                                                           |
+| Le lait est revenu à 0                                       | C'est normal : le total s'efface quand on coupe l'alimentation des cartes                             |
+| Si un élément a été scrollé et qu'il n'y a plus rien affiché | Rentrer d'une fois en arriere et revenir dans le menu souhaité                                        |
 
 \---
 
