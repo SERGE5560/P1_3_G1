@@ -359,6 +359,10 @@ def fmt_read(fmt) :
 
 def nouveau_nonce():
     """
+        pre: -
+        
+        post: retourne une nouvelle valeur (nonce)
+                et ajoute la nouvelle valeur dans la liste nonce_emis(). 
     
     """
     
